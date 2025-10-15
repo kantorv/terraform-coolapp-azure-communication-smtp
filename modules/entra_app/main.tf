@@ -1,7 +1,13 @@
 
+resource "random_string" "random_suffix" {
+  length  = 5
+  special = false
+  upper   = false
+}
+
 
 resource "azurerm_role_definition" "smtp_server_role" {
-  name        = "ACS Email Write"
+  name        = "ACS-Email-Write-${random_string.random_suffix.result}"
   scope       = var.scope
   description = "This is a custom role created via Terraform"
 
@@ -26,6 +32,11 @@ resource "azurerm_role_definition" "smtp_server_role" {
 resource "azuread_application" "stmp_app" {
   display_name = var.display_name
   owners       = [data.azuread_client_config.current.object_id]
+  lifecycle {
+      ignore_changes = [
+        owners
+      ]
+  }
   #depends_on = [ azapi_resource.sender_usernames, azapi_update_resource.linked_domain ]
 }
 
@@ -34,6 +45,11 @@ resource "azuread_service_principal" "stmp_app" {
   app_role_assignment_required = true
   owners                       = [data.azuread_client_config.current.object_id]
 
+  lifecycle {
+      ignore_changes = [
+        owners
+      ]
+  }
   #depends_on = [ azuread_application.stmp_app ]
 }
 
