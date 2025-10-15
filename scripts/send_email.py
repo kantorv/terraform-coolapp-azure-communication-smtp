@@ -26,7 +26,7 @@ def main(smtp_username,smtp_password,smtp_host,smtp_port,from_address,to_address
    message = MIMEMultipart()
    message["From"] = from_address
    message["To"] = to_address
-   message["Subject"] = "[Azure/Terraform] New SMTP server credentials"
+   message["Subject"] = f"[Azure/Terraform] New SMTP server: {smtp_host}:{smtp_port}"
    message["Bcc"] = to_address  # Recommended for mass emails
 
    # Add body to email

@@ -67,3 +67,8 @@ variable "dns_verification_retry_timeout" {
   type = number
   default = 30
 }
+
+variable "comment" {
+  default = "terraform automation"
+
+}

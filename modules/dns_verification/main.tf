@@ -1,33 +1,59 @@
-resource "cloudflare_record" "default" {
-  provider = cloudflare
-  #for_each        = local.verification_records
-  allow_overwrite = true
-  zone_id         = var.cloudflare_zonid
+
+
+resource "cloudflare_dns_record" "default" {
+  zone_id = var.cloudflare_zonid
+
+  content = var.value
   name            = var.name
-  value           = var.value
-  type            = var.type
+  proxied = false
+  # settings = {
+  #   ipv4_only = true
+  #   ipv6_only = true
+  # }
+  # tags = ["owner:dns-team"]
   ttl             = var.ttl
-  proxied         = false
-  comment         = "terraform automation"
+  type            = var.type
+  comment         = var.comment
+
+  lifecycle {
+    ignore_changes = all
+  }
 }
 
 
+#
+# resource "cloudflare_record" "default" {
+#   provider = cloudflare
+#   #for_each        = local.verification_records
+#   allow_overwrite = true
+#   zone_id         = var.cloudflare_zonid
+#
+#   value           = var.value
+#   type            = var.type
+#   ttl             = var.ttl
+#   proxied         = false
+#   comment         = "terraform automation"
+# }
+#
+
 
 resource "azapi_resource_action" "initiate_verification" {
-  count = var.initiate_verification?1:0
+  count = var.initiate_verification ? 1 : 0
 
-  type                   = "Microsoft.Communication/emailServices/domains@2023-04-01-preview"
+  # Updated to the latest preview API version
+  type = "Microsoft.Communication/emailServices/domains@2023-04-01"
+  #type = "Microsoft.Communication/emailServices/domains@2024-09-01-preview"
   resource_id            = var.domain_id
   action                 = "initiateVerification"
   response_export_values = ["*"]
 
-  body = jsonencode({
+  body = {
     verificationType = var.record_type
-  })
+  }
 
-
-  depends_on = [cloudflare_record.default]
-
+  depends_on = [
+    cloudflare_dns_record.default
+  ]
 }
 
 
@@ -64,6 +90,8 @@ resource "null_resource" "dns_verification_status" {
       i=0
       while [ $i -lt $max_retries ]; do
         response=$(
+                # az resource show --ids ${var.domain_id}  --query "properties.verificationStates.{${var.record_type} : ${var.record_type}}| length(values(@) | [?status != 'Verified'])"
+
                 az resource show --ids ${var.domain_id} \
                     --query "properties.verificationStates.{${var.record_type} : ${var.record_type}} | length(values(@) | [?status != 'Verified'])"
         )
@@ -71,7 +99,9 @@ resource "null_resource" "dns_verification_status" {
             echo "${var.record_type} Verification finished!"
             exit 0 
         fi
- 
+
+
+        echo "[FAILRESP] $response"
 
         # If the API is not accessible, wait for a few seconds before retrying
         echo "Verification in progress [${var.record_type}]. Retrying in $retry_interval seconds (attempt $((i+1))/$max_retries)."
@@ -83,6 +113,13 @@ resource "null_resource" "dns_verification_status" {
 
       # If the loop completes without success, exit with an error
       echo "Timeout reached. Unable to check verification status."
+
+      # RESP=$(
+      # az communication email domain show \
+      #         --resource-group $RG \
+      #          --email-service-name subappsmtp-email-communication-service-d6867569 \
+      #         --name sublimation.ws
+      # )
       exit ${var.dns_verification_fail_silently?0:1}
     EOF
   }
